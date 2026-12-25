@@ -26,7 +26,6 @@ export default function DishCard({ dish, onAdd }: DishCardProps) {
       role="button"
       tabIndex={0}
       aria-label={`Добавить ${dish.name} в дневник`}
-      title="Нажмите, чтобы добавить в дневник"
       onClick={handleClick}
       onKeyDown={handleKeyDown}
     >

@@ -10,16 +10,6 @@ type EatenDishCardProps = {
   onRemove: (point?: InteractionPoint) => void;
 };
 
-function QuantityIcon({ type }: { type: 'minus' | 'plus' | 'remove' }) {
-  if (type === 'minus') {
-    return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>;
-  }
-  if (type === 'plus') {
-    return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>;
-  }
-  return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>;
-}
-
 function scaleLabel(value: string, quantity: number): string {
   const match = value.match(/^(\s*\d+(?:[,.]\d+)?)(.*)$/);
   if (!match) return value;
@@ -28,7 +18,7 @@ function scaleLabel(value: string, quantity: number): string {
 }
 
 export default function EatenDishCard({ dish, onIncrement, onDecrement, onRemove }: EatenDishCardProps) {
-  function getInteractionPoint(event: MouseEvent<HTMLButtonElement>): InteractionPoint {
+  function getPoint(event: MouseEvent<HTMLButtonElement>): InteractionPoint {
     return { x: event.clientX, y: event.clientY };
   }
 
@@ -37,15 +27,31 @@ export default function EatenDishCard({ dish, onIncrement, onDecrement, onRemove
       <div className="eaten-card-top">
         <CardTitle text={dish.name} />
         <div className="quantity-controls" aria-label={`Количество порций: ${dish.quantity}`}>
-          <button type="button" className="quantity-button" aria-label={`Уменьшить количество ${dish.name}`} disabled={dish.quantity <= 1} onClick={(event) => onDecrement(getInteractionPoint(event))}>
-            <QuantityIcon type="minus" />
+          <button
+            type="button"
+            className="icon-button quantity-button"
+            aria-label={`Уменьшить количество ${dish.name}`}
+            disabled={dish.quantity <= 1}
+            onClick={(event) => onDecrement(getPoint(event))}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
           </button>
           <strong aria-live="polite">{dish.quantity}</strong>
-          <button type="button" className="quantity-button" aria-label={`Увеличить количество ${dish.name}`} onClick={(event) => onIncrement(getInteractionPoint(event))}>
-            <QuantityIcon type="plus" />
+          <button
+            type="button"
+            className="icon-button quantity-button"
+            aria-label={`Увеличить количество ${dish.name}`}
+            onClick={(event) => onIncrement(getPoint(event))}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
           </button>
-          <button type="button" className="quantity-button remove-control" aria-label={`Удалить ${dish.name} из дневника`} onClick={(event) => onRemove(getInteractionPoint(event))}>
-            <QuantityIcon type="remove" />
+          <button
+            type="button"
+            className="icon-button quantity-button remove-control"
+            aria-label={`Удалить ${dish.name} из дневника`}
+            onClick={(event) => onRemove(getPoint(event))}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
           </button>
         </div>
       </div>

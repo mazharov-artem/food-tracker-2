@@ -13,7 +13,14 @@ type DailySummaryPanelProps = {
   feedbackEvents: AddFeedback[];
 };
 
-export default function DailySummaryPanel({ dishes, totals, onChangeQuantity, onRemoveDish, onAddManual, feedbackEvents }: DailySummaryPanelProps) {
+export default function DailySummaryPanel({
+  dishes,
+  totals,
+  onChangeQuantity,
+  onRemoveDish,
+  onAddManual,
+  feedbackEvents,
+}: DailySummaryPanelProps) {
   const [isManualOpen, setIsManualOpen] = useState(false);
 
   function submitManualEntry(dish: Omit<Dish, 'id'>, point?: InteractionPoint) {
@@ -33,23 +40,30 @@ export default function DailySummaryPanel({ dishes, totals, onChangeQuantity, on
               onCancel={() => setIsManualOpen(false)}
             />
           )}
-          <button type="button" className="manual-entry-preview" aria-expanded={isManualOpen} aria-controls="manual-dish-entry-form" onClick={() => setIsManualOpen((open) => !open)}>
+          <button
+            type="button"
+            className="manual-entry-toggle"
+            aria-expanded={isManualOpen}
+            onClick={() => setIsManualOpen((open) => !open)}
+          >
             <span className="manual-plus" aria-hidden="true">
               <svg viewBox="0 0 16 16" focusable="false">
-                {isManualOpen ? (
-                  <path d="M8 12V4M4.5 7.5 8 4l3.5 3.5" />
-                ) : (
-                  <path d="M8 3v10M3 8h10" />
-                )}
+                {isManualOpen ? <path d="M8 12V4M4.5 7.5 8 4l3.5 3.5" /> : <path d="M8 3v10M3 8h10" />}
               </svg>
             </span>
-            <span>{isManualOpen ? 'Свернуть' : 'Добавить блюдо вручную'}</span>
+            <span>{isManualOpen ? 'Свернуть' : 'Добавить вручную'}</span>
           </button>
         </div>
       </div>
 
       <div className="summary-fixed">
-        <NutritionSummary calories={totals.calories} protein={totals.protein} fat={totals.fat} carbs={totals.carbs} feedbackEvents={feedbackEvents} />
+        <NutritionSummary
+          calories={totals.calories}
+          protein={totals.protein}
+          fat={totals.fat}
+          carbs={totals.carbs}
+          feedbackEvents={feedbackEvents}
+        />
       </div>
 
       <div className="panel-scroll summary-scroll">
@@ -74,7 +88,6 @@ export default function DailySummaryPanel({ dishes, totals, onChangeQuantity, on
             <span>Нажми на блюдо слева или добавь запись вручную.</span>
           </div>
         )}
-
       </div>
     </section>
   );
