@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Vite / production build output
+dist/
+build/
+.vite/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Local environment files (keep example templates)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Local-only files and caches
+*.local
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Test and coverage output
+coverage/
+playwright-report/
+test-results/
+
+# IDE settings
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Deployment output
+.vercel/
+.netlify/
+
+# Python virtual environments and caches (for a future FastAPI backend)
+.venv/
+venv/
+__pycache__/
+*.py[cod]
