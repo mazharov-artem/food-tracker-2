@@ -6,7 +6,7 @@ import DishesPanel from './components/DishesPanel';
 import DishesPage from '../dishes/DishesPage';
 import StatisticsPage from '../stats/StatisticsPage';
 import { loadState, saveState, createDefaultState } from '../../lib/storage';
-import { dateKey, formatMacro, parseMacro, todayKey } from '../../lib/format';
+import { dateKey, formatMacro, parseMacro } from '../../lib/format';
 import type { AddFeedback, Dish, EatenDish, InteractionPoint, NavTarget } from '../../lib/types';
 import './diary.css';
 
@@ -203,6 +203,18 @@ export default function DiaryPage() {
       )}
 
       {activeNav === 'stats' && <StatisticsPage dailyEntries={dailyEntries} />}
+
+      <div aria-hidden="true">
+        {feedbackEvents.filter((event) => event.point).map((event) => (
+          <span
+            key={event.id}
+            className={`calorie-addition-pop ${event.kind === 'remove' ? 'is-remove' : 'is-add'}`}
+            style={{ left: `${Math.min(Math.max(event.point!.x, 40), window.innerWidth - 40)}px`, top: `${Math.max(40, event.point!.y - 54)}px` }}
+          >
+            {`${event.kind === 'remove' ? '−' : '+'}${event.calories.toLocaleString('ru-RU')}`}
+          </span>
+        ))}
+      </div>
 
       {notice && <div className="toast" role="status" aria-live="polite">{notice}</div>}
     </div>

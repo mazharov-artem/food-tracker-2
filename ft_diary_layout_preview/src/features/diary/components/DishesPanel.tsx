@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Dish, InteractionPoint } from '../types';
+import type { Dish, InteractionPoint } from '../../../lib/types';
 import DishCard from './DishCard';
 
 type DishesPanelProps = {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarIcon, ChevronIcon } from './Icons';
-import { dateKey, parseDateKey, todayKey } from '../lib/format';
+import { dateKey, displayDate, formatDateLong, parseDateKey, todayKey } from '../lib/format';
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
@@ -8,6 +8,7 @@ type DatePickerProps = {
   value: string;
   placeholder?: string;
   withLabel?: string;
+  format?: 'long' | 'short';
   onChange: (value: string) => void;
 };
 
@@ -15,7 +16,7 @@ function monthOf(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1);
 }
 
-export default function DatePicker({ value, placeholder = 'Выберите дату', withLabel, onChange }: DatePickerProps) {
+export default function DatePicker({ value, placeholder = 'Выберите дату', withLabel, format = 'short', onChange }: DatePickerProps) {
   const [open, setOpen] = useState(false);
   const [visibleMonth, setVisibleMonth] = useState(() => monthOf(value ? parseDateKey(value) : new Date()));
   const rootRef = useRef<HTMLDivElement>(null);
@@ -66,6 +67,8 @@ export default function DatePicker({ value, placeholder = 'Выберите да
     setOpen(false);
   }
 
+  const shownValue = value ? (format === 'long' ? formatDateLong(value) : displayDate(value)) : placeholder;
+
   return (
     <div className="date-field" ref={rootRef}>
       {withLabel && <span className="date-field-label">{withLabel}</span>}
@@ -77,7 +80,7 @@ export default function DatePicker({ value, placeholder = 'Выберите да
         aria-expanded={open}
       >
         <CalendarIcon className="date-field-calendar-icon" />
-        <span className="date-field-value">{value ? displayDate(value) : placeholder}</span>
+        <span className="date-field-value">{shownValue}</span>
         <ChevronIcon direction="down" />
       </button>
 
@@ -105,7 +108,7 @@ export default function DatePicker({ value, placeholder = 'Выберите да
           <div className="date-calendar-grid">
             {calendarDays.map((date, index) => {
               if (!date) return <span className="date-day-empty" key={`empty-${index}`} />;
-              const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+              const key = dateKey(date);
               const isSelected = key === value;
               const isToday = key === today;
               return (

@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { EatenDish } from '../diary/types';
+import { useMemo, useState } from 'react';
+import DatePicker from '../../components/DatePicker';
+import { ChevronIcon } from '../../components/Icons';
+import { copyText } from '../../lib/clipboard';
+import { dateKey, formatNumber, parseMacro, todayKey } from '../../lib/format';
+import type { DailyEntries, EatenDish } from '../../lib/types';
 import './stats.css';
 
-type DailyEntries = Record<string, EatenDish[]>;
-type StatisticsPageProps = { dailyEntries: DailyEntries };
-type DayTotals = { calories: number; protein: number; fat: number; carbs: number; entries: EatenDish[] };
+type DayTotals = { calories: number; protein: number; fat: number; carbs: number };
 
 const MONTHS_RU = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 const WEEKDAYS_RU = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
 
-// Временные данные только для визуальной проверки таблицы декабря 2026.
-// Реальные записи всегда имеют приоритет; значения не сохраняются в localStorage.
+// Тестовые данные только для визуальной проверки таблицы декабря 2026.
+// Реальные записи всегда имеют приоритет; в localStorage и экспорт не попадают.
 const STATS_TEST_MONTH = '2026-12';
-const STATS_TEST_DAYS: Record<number, Omit<DayTotals, 'entries'>> = {
+const STATS_TEST_DAYS: Record<number, DayTotals> = {
   1: { calories: 1850, protein: 112.5, fat: 62.3, carbs: 190.8 },
   2: { calories: 2375, protein: 145.2, fat: 78.4, carbs: 256.1 },
   3: { calories: 1980, protein: 98.6, fat: 71.2, carbs: 218.4 },
@@ -40,24 +42,6 @@ const STATS_TEST_DAYS: Record<number, Omit<DayTotals, 'entries'>> = {
   31: { calories: 3575, protein: 214.6, fat: 126.9, carbs: 382.7 },
 };
 
-function StatsChevronIcon({ direction }: { direction: 'left' | 'right' }) {
-  const path = direction === 'left' ? 'M12.5 4.5 7 10l5.5 5.5' : 'M7.5 4.5 13 10l-5.5 5.5';
-  return <svg viewBox="0 0 20 20" aria-hidden="true"><path d={path} /></svg>;
-}
-
-function dateKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-function parseMacro(value: string): number {
-  const parsed = Number.parseFloat(value.replace(',', '.'));
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function formatNumber(value: number): string {
-  return value.toLocaleString('ru-RU', { maximumFractionDigits: 1 });
-}
-
 function summarize(entries: EatenDish[]): DayTotals {
   return entries.reduce((total, entry) => {
     total.calories += entry.calories * entry.quantity;
@@ -65,28 +49,12 @@ function summarize(entries: EatenDish[]): DayTotals {
     total.fat += parseMacro(entry.fat) * entry.quantity;
     total.carbs += parseMacro(entry.carbs) * entry.quantity;
     return total;
-  }, { calories: 0, protein: 0, fat: 0, carbs: 0, entries });
+  }, { calories: 0, protein: 0, fat: 0, carbs: 0 });
 }
 
 function displayDate(value: string): string {
   const [year, month, day] = value.split('-').map(Number);
   return new Date(year, month - 1, day, 12).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
-}
-
-async function copyText(text: string): Promise<void> {
-  if (navigator.clipboard && window.isSecureContext) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-  const area = document.createElement('textarea');
-  area.value = text;
-  area.style.position = 'fixed';
-  area.style.opacity = '0';
-  document.body.appendChild(area);
-  area.select();
-  const copied = document.execCommand('copy');
-  area.remove();
-  if (!copied) throw new Error('Clipboard unavailable');
 }
 
 function createExport(entriesByDate: DailyEntries, from?: string, to?: string): string {
@@ -129,105 +97,18 @@ function createExport(entriesByDate: DailyEntries, from?: string, to?: string): 
   return lines.join('\n');
 }
 
-type StatsDatePickerProps = {
-  label: string;
-  value: string;
-  placeholder: string;
-  onChange: (value: string) => void;
-};
-
-function StatsDatePicker({ label, value, placeholder, onChange }: StatsDatePickerProps) {
-  const [open, setOpen] = useState(false);
-  const [visibleMonth, setVisibleMonth] = useState(() => {
-    const initial = value ? new Date(`${value}T12:00:00`) : new Date();
-    return new Date(initial.getFullYear(), initial.getMonth(), 1);
-  });
-  const rootRef = useRef<HTMLDivElement>(null);
-  const year = visibleMonth.getFullYear();
-  const month = visibleMonth.getMonth();
-  const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const cellCount = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
-  const calendarDays = Array.from({ length: cellCount }, (_, index) => {
-    const day = index - firstWeekday + 1;
-    return day > 0 && day <= daysInMonth ? new Date(year, month, day, 12) : null;
-  });
-  const today = dateKey(new Date());
-
-  useEffect(() => {
-    if (!open) return;
-    function handlePointerDown(event: PointerEvent) {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
-    }
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open]);
-
-  function toggleCalendar() {
-    if (!open) {
-      const initial = value ? new Date(`${value}T12:00:00`) : new Date();
-      setVisibleMonth(new Date(initial.getFullYear(), initial.getMonth(), 1));
-    }
-    setOpen((current) => !current);
-  }
-
-  return (
-    <div className="stats-date-field" ref={rootRef}>
-      <span className="stats-date-field-label">{label}</span>
-      <button type="button" className={`stats-date-button${open ? ' is-open' : ''}`} onClick={toggleCalendar} aria-haspopup="dialog" aria-expanded={open}>
-        <svg className="stats-date-calendar-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="5" width="14" height="12" rx="2"/><path d="M6.5 3.5v3M13.5 3.5v3M3 8.5h14"/></svg>
-        <span>{value ? displayDate(value) : placeholder}</span>
-        <svg className="stats-date-caret" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg>
-      </button>
-      {open && (
-        <div className="stats-date-popover" role="dialog" aria-label={`Выбор даты: ${label}`}>
-          <div className="stats-date-popover-header">
-            <div className="stats-date-month-label">
-              <strong>{MONTHS_RU[month]}</strong><span>{year}</span>
-            </div>
-            <div className="stats-date-month-controls">
-              <button type="button" aria-label="Предыдущий месяц" onClick={() => setVisibleMonth((previous) => new Date(previous.getFullYear(), previous.getMonth() - 1, 1))}><StatsChevronIcon direction="left" /></button>
-              <button type="button" aria-label="Следующий месяц" onClick={() => setVisibleMonth((previous) => new Date(previous.getFullYear(), previous.getMonth() + 1, 1))}><StatsChevronIcon direction="right" /></button>
-            </div>
-          </div>
-          <div className="stats-date-weekdays">{WEEKDAYS_RU.map((weekday) => <span key={weekday}>{weekday}</span>)}</div>
-          <div className="stats-date-grid">
-            {calendarDays.map((date, index) => {
-              if (!date) return <span className="stats-date-empty" key={`empty-${index}`} />;
-              const key = dateKey(date);
-              const selected = key === value;
-              const isToday = key === today;
-              return <button type="button" key={key} className={`stats-date-day${selected ? ' is-selected' : ''}${isToday ? ' is-today' : ''}`} aria-pressed={selected} onClick={() => { onChange(key); setOpen(false); }}>{date.getDate()}</button>;
-            })}
-          </div>
-          <div className="stats-date-popover-footer">
-            <span>Выберите день</span>
-            <button type="button" onClick={() => { onChange(today); setVisibleMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); setOpen(false); }}>Сегодня</button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-export default function StatisticsPage({ dailyEntries }: StatisticsPageProps) {
-  const todayKey = dateKey(new Date());
+export default function StatisticsPage({ dailyEntries }: { dailyEntries: DailyEntries }) {
+  const todayKey_ = todayKey();
   const [visibleMonth, setVisibleMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
-  const [exportNotice, setExportNotice] = useState('');
-  const [exportError, setExportError] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [noticeIsError, setNoticeIsError] = useState(false);
 
   const year = visibleMonth.getFullYear();
   const month = visibleMonth.getMonth();
   const currentMonthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const nowMonthKey = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
   const days = useMemo(() => Array.from({ length: daysInMonth }, (_, index) => {
@@ -235,27 +116,41 @@ export default function StatisticsPage({ dailyEntries }: StatisticsPageProps) {
     const key = dateKey(date);
     const entries = dailyEntries[key] ?? [];
     const testTotals = currentMonthKey === STATS_TEST_MONTH ? STATS_TEST_DAYS[index + 1] : undefined;
-    const totals = entries.length ? summarize(entries) : testTotals ? { ...testTotals, entries: [] } : null;
-    return { key, date, dayNumber: index + 1, weekday: WEEKDAYS_RU[(date.getDay() + 6) % 7], isWeekend: date.getDay() === 0 || date.getDay() === 6, isToday: key === todayKey, totals };
-  }), [currentMonthKey, dailyEntries, daysInMonth, month, todayKey, year]);
+    const totals = entries.length ? summarize(entries) : testTotals;
+    return {
+      key,
+      dayNumber: index + 1,
+      weekday: WEEKDAYS_RU[(date.getDay() + 6) % 7],
+      isWeekend: date.getDay() === 0 || date.getDay() === 6,
+      isToday: key === todayKey_,
+      totals,
+    };
+  }), [currentMonthKey, dailyEntries, daysInMonth, month, todayKey_, year]);
 
-  function shiftMonth(direction: number) {
-    setVisibleMonth((previous) => new Date(previous.getFullYear(), previous.getMonth() + direction, 1));
+  async function runExport(text: string) {
+    try {
+      await copyText(text);
+      setNoticeIsError(false);
+      setNotice('Дневник скопирован в буфер обмена.');
+    } catch {
+      setNoticeIsError(true);
+      setNotice('Не удалось скопировать данные. Проверь разрешение браузера на буфер обмена.');
+    }
   }
 
   async function exportToday() {
-    await runExport(createExport(dailyEntries, todayKey, todayKey));
+    await runExport(createExport(dailyEntries, todayKey_, todayKey_));
   }
 
   async function exportPeriod() {
     if (!dateFrom || !dateTo) {
-      setExportError(true);
-      setExportNotice('Укажи обе даты периода.');
+      setNoticeIsError(true);
+      setNotice('Укажи обе даты периода.');
       return;
     }
     if (dateFrom > dateTo) {
-      setExportError(true);
-      setExportNotice('Начальная дата не может быть позже конечной.');
+      setNoticeIsError(true);
+      setNotice('Начальная дата не может быть позже конечной.');
       return;
     }
     await runExport(createExport(dailyEntries, dateFrom, dateTo));
@@ -265,55 +160,62 @@ export default function StatisticsPage({ dailyEntries }: StatisticsPageProps) {
     await runExport(createExport(dailyEntries));
   }
 
-  async function runExport(text: string) {
-    try {
-      await copyText(text);
-      setExportError(false);
-      setExportNotice('Дневник скопирован в буфер обмена.');
-    } catch {
-      setExportError(true);
-      setExportNotice('Не удалось скопировать данные. Проверь разрешение браузера на буфер обмена.');
-    }
-  }
-
-  const monthLabel = `${MONTHS_RU[month]} ${year}`;
-
   return (
     <main className="section-main stats-page">
-      <div className="stats-page-heading">
-        <h1>Статистика</h1>
-      </div>
+      <h1>Статистика</h1>
 
-      <section className="stats-export-panel" aria-label="Экспорт дневника">
+      <section className="panel-card" aria-label="Экспорт дневника">
         <div className="stats-export-actions">
-          <button type="button" className="stats-export-button" onClick={exportToday}>Скопировать за сегодня</button>
-          <button type="button" className="stats-export-button" onClick={exportAll}>Скопировать за всё время</button>
+          <button type="button" className="btn btn-primary" onClick={exportToday}>Скопировать за сегодня</button>
+          <button type="button" className="btn btn-secondary" onClick={exportAll}>Скопировать за всё время</button>
         </div>
         <div className="stats-export-range">
-          <StatsDatePicker label="С" value={dateFrom} placeholder="Начальная дата" onChange={setDateFrom} />
-          <StatsDatePicker label="По" value={dateTo} placeholder="Конечная дата" onChange={setDateTo} />
-          <button type="button" className="stats-export-button" onClick={exportPeriod}>Скопировать за период</button>
+          <DatePicker withLabel="С" value={dateFrom} placeholder="Начальная дата" onChange={setDateFrom} />
+          <DatePicker withLabel="По" value={dateTo} placeholder="Конечная дата" onChange={setDateTo} />
+          <button type="button" className="btn btn-secondary" onClick={exportPeriod}>Скопировать за период</button>
         </div>
-        {exportNotice && <p className={`stats-export-notice${exportError ? ' is-error' : ''}`} role="status">{exportNotice}</p>}
+        {notice && <p className={`notice${noticeIsError ? ' is-error' : ''}`} role="status">{notice}</p>}
       </section>
 
-      <section className="stats-panel stats-month-panel">
+      <section className="panel-card" aria-label="Питание за месяц">
         <div className="stats-panel-heading">
           <h2>Питание за месяц</h2>
           <div className="stats-month-nav">
-            <button type="button" aria-label="Предыдущий месяц" onClick={() => shiftMonth(-1)}>‹</button>
-            <strong>{monthLabel}</strong>
-            <button type="button" aria-label="Следующий месяц" onClick={() => shiftMonth(1)}>›</button>
-            <button type="button" className="stats-current-month" onClick={() => setVisibleMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))} disabled={currentMonthKey === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`}>Сегодня</button>
+            <button type="button" className="icon-button" aria-label="Предыдущий месяц" onClick={() => setVisibleMonth(new Date(year, month - 1, 1))}>
+              <ChevronIcon direction="left" />
+            </button>
+            <strong>{`${MONTHS_RU[month]} ${year}`}</strong>
+            <button type="button" className="icon-button" aria-label="Следующий месяц" onClick={() => setVisibleMonth(new Date(year, month + 1, 1))}>
+              <ChevronIcon direction="right" />
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost stats-current-month"
+              onClick={() => setVisibleMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}
+              disabled={currentMonthKey === nowMonthKey}
+            >
+              Сегодня
+            </button>
           </div>
         </div>
         <div className="stats-table-wrap">
           <table className="stats-table">
-            <thead><tr><th>Дата</th><th>Ккал</th><th>Белки</th><th>Жиры</th><th>Углеводы</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Дата</th>
+                <th>Ккал</th>
+                <th>Белки</th>
+                <th>Жиры</th>
+                <th>Углеводы</th>
+              </tr>
+            </thead>
             <tbody>
               {days.map((day) => (
                 <tr key={day.key} className={`${day.totals ? '' : 'is-empty'}${day.isWeekend ? ' is-weekend' : ''}${day.isToday ? ' is-today' : ''}`}>
-                  <td><span className="stats-date-number">{String(day.dayNumber).padStart(2, '0')}.{String(month + 1).padStart(2, '0')}</span><span className="stats-weekday">{day.weekday}</span></td>
+                  <td>
+                    <span className="stats-date-number">{String(day.dayNumber).padStart(2, '0')}.{String(month + 1).padStart(2, '0')}</span>
+                    <span className="stats-weekday">{day.weekday}</span>
+                  </td>
                   <td className="stats-calories-cell">{day.totals ? Math.round(day.totals.calories).toLocaleString('ru-RU') : '—'}</td>
                   <td>{day.totals ? formatNumber(day.totals.protein) : '—'}</td>
                   <td>{day.totals ? formatNumber(day.totals.fat) : '—'}</td>

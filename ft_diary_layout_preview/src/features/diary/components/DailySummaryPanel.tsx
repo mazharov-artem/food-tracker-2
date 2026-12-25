@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { AddFeedback, Dish, EatenDish, InteractionPoint } from '../types';
+import type { AddFeedback, Dish, EatenDish, InteractionPoint } from '../../../lib/types';
 import EatenDishCard from './EatenDishCard';
 import NutritionSummary from './NutritionSummary';
 import DishEntryForm from './DishEntryForm';

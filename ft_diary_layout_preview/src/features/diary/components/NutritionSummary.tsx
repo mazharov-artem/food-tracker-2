@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import type { AddFeedback } from '../types';
+import type { AddFeedback } from '../../../lib/types';
 
 type NutritionSummaryProps = {
   calories: number;

@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import type { EatenDish, InteractionPoint } from '../types';
+import type { EatenDish, InteractionPoint } from '../../../lib/types';
 import NutritionRow from './NutritionRow';
 import CardTitle from './CardTitle';
 

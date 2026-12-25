@@ -482,25 +482,24 @@ h3 {
   position: absolute;
   z-index: 60;
   top: calc(100% + 8px);
-  left: 50%;
+  left: 0;
   width: min(320px, calc(100vw - 24px));
   padding: 16px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-pop);
-  transform: translateX(-50%);
   animation: popover-in 140ms ease-out both;
 }
 
 @keyframes popover-in {
   from {
     opacity: 0;
-    transform: translateX(-50%) translateY(-4px);
+    transform: translateY(-4px);
   }
   to {
     opacity: 1;
-    transform: translateX(-50%) translateY(0);
+    transform: translateY(0);
   }
 }
 
@@ -622,10 +621,23 @@ h3 {
 @media (max-width: 760px) {
   .date-popover {
     position: fixed;
-    top: 50vh;
+    top: 45%;
+    left: 50%;
     transform: translate(-50%, -50%);
     max-height: calc(100dvh - 24px);
     overflow-y: auto;
+    animation-name: popover-in-mobile;
+  }
+
+  @keyframes popover-in-mobile {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -50%) translateY(-6px);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, -50%) translateY(0);
+    }
   }
 }
 

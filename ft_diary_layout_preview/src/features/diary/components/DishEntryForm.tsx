@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import type { Dish, InteractionPoint } from '../types';
+import type { Dish, InteractionPoint } from '../../../lib/types';
 import { SparkleIcon } from '../../../components/Icons';
 
 type DishEntryFormProps = {

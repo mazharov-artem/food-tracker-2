@@ -1,13 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import type { Dish } from '../diary/types';
+import { copyText } from '../../lib/clipboard';
+import { formatNumber } from '../../lib/format';
+import type { DailyEntries, Dish } from '../../lib/types';
 import './dishes.css';
-
-type DailyEntries = Record<string, Array<{ id: number }>>;
-type DishesPageProps = {
-  dishes: Dish[];
-  dailyEntries: DailyEntries;
-  onDishesChange: (dishes: Dish[]) => void;
-};
 
 type EditorValues = {
   name: string;
@@ -41,10 +36,6 @@ function numberFromText(value: string): number | null {
 
 function numberFromMacro(value: string): number {
   return Number.parseFloat(value.replace(',', '.')) || 0;
-}
-
-function formatNumber(value: number): string {
-  return value.toLocaleString('ru-RU', { maximumFractionDigits: 1 });
 }
 
 function formatInputNumber(value: number): string {
@@ -120,22 +111,6 @@ function editorValuesFromLine(line: string): EditorValues | null {
   };
 }
 
-async function copyText(text: string): Promise<void> {
-  if (navigator.clipboard && window.isSecureContext) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-  const area = document.createElement('textarea');
-  area.value = text;
-  area.style.position = 'fixed';
-  area.style.opacity = '0';
-  document.body.appendChild(area);
-  area.select();
-  const copied = document.execCommand('copy');
-  area.remove();
-  if (!copied) throw new Error('Clipboard unavailable');
-}
-
 function DishEditor({
   initialValues,
   submitLabel,
@@ -164,50 +139,63 @@ function DishEditor({
   }
 
   return (
-    <form className={`catalog-editor${isModal ? ' is-modal-editor' : ''}`} onSubmit={handleSubmit}>
+    <form className="dish-editor" onSubmit={handleSubmit}>
       {isModal && (
-        <div className="catalog-modal-heading">
+        <div className="dish-editor-modal-heading">
           <h2>Редактирование блюда</h2>
-          <button type="button" className="catalog-close-button" onClick={onCancel} aria-label="Закрыть форму">×</button>
+          <button type="button" className="icon-button" onClick={onCancel} aria-label="Закрыть форму">×</button>
         </div>
       )}
 
-      <label className="catalog-field-row">
-        <span>Название:</span>
-        <input value={values.name} onChange={(event) => update('name', event.target.value)} maxLength={100} placeholder="Например, гречка с курицей" required />
-      </label>
-      <label className="catalog-field-row">
-        <span>Белки {values.isWhole ? 'за 1 шт' : 'на 100 г'}:</span>
-        <input type="number" min="0" max="1000" step="0.1" inputMode="decimal" value={values.protein} onChange={(event) => update('protein', event.target.value)} required />
-      </label>
-      <label className="catalog-field-row">
-        <span>Жиры {values.isWhole ? 'за 1 шт' : 'на 100 г'}:</span>
-        <input type="number" min="0" max="1000" step="0.1" inputMode="decimal" value={values.fat} onChange={(event) => update('fat', event.target.value)} required />
-      </label>
-      <label className="catalog-field-row">
-        <span>Углеводы {values.isWhole ? 'за 1 шт' : 'на 100 г'}:</span>
-        <input type="number" min="0" max="1000" step="0.1" inputMode="decimal" value={values.carbs} onChange={(event) => update('carbs', event.target.value)} required />
-      </label>
-      <label className="catalog-field-row">
-        <span>Порция по умолчанию (г):</span>
-        <input type="number" min="1" max="10000" step="1" inputMode="numeric" value={values.portion} onChange={(event) => update('portion', event.target.value)} disabled={values.isWhole} required={!values.isWhole} />
-      </label>
+      <div className="dish-editor-grid">
+        <label className="field">
+          <span className="field-label">Название</span>
+          <input
+            className="input"
+            value={values.name}
+            onChange={(event) => update('name', event.target.value)}
+            maxLength={100}
+            placeholder="Например, гречка с курицей"
+            required
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">Белки {values.isWhole ? 'за 1 шт' : 'на 100 г'}</span>
+          <input className="input" type="number" min="0" max="1000" step="0.1" inputMode="decimal" value={values.protein} onChange={(event) => update('protein', event.target.value)} required />
+        </label>
+        <label className="field">
+          <span className="field-label">Жиры {values.isWhole ? 'за 1 шт' : 'на 100 г'}</span>
+          <input className="input" type="number" min="0" max="1000" step="0.1" inputMode="decimal" value={values.fat} onChange={(event) => update('fat', event.target.value)} required />
+        </label>
+        <label className="field">
+          <span className="field-label">Углеводы {values.isWhole ? 'за 1 шт' : 'на 100 г'}</span>
+          <input className="input" type="number" min="0" max="1000" step="0.1" inputMode="decimal" value={values.carbs} onChange={(event) => update('carbs', event.target.value)} required />
+        </label>
+        <label className="field">
+          <span className="field-label">Порция по умолчанию (г)</span>
+          <input className="input" type="number" min="1" max="10000" step="1" inputMode="numeric" value={values.portion} onChange={(event) => update('portion', event.target.value)} disabled={values.isWhole} required={!values.isWhole} />
+        </label>
+      </div>
 
-      <label className="catalog-whole-row">
+      <label className="dish-editor-whole-row">
         <input type="checkbox" checked={values.isWhole} onChange={(event) => update('isWhole', event.target.checked)} />
         <span>Не учитывать вес (БЖУ указаны за одну штуку)</span>
       </label>
-      {error && <p className="catalog-form-error" role="alert">{error}</p>}
-      <div className="catalog-editor-actions">
-        {isModal && <button type="button" className="catalog-secondary-button" onClick={onCancel}>Отмена</button>}
-        <button type="submit" className="catalog-primary-button">{submitLabel}</button>
+      {error && <p className="notice is-error" role="alert">{error}</p>}
+      <div className="dish-editor-actions">
+        {isModal && <button type="button" className="btn btn-secondary" onClick={onCancel}>Отмена</button>}
+        <button type="submit" className="btn btn-primary">{submitLabel}</button>
       </div>
     </form>
   );
 }
 
-export default function DishesPage({ dishes, dailyEntries, onDishesChange }: DishesPageProps) {
-  const [editor, setEditor] = useState<number | null>(null);
+export default function DishesPage({ dishes, dailyEntries, onDishesChange }: {
+  dishes: Dish[];
+  dailyEntries: DailyEntries;
+  onDishesChange: (dishes: Dish[]) => void;
+}) {
+  const [editorId, setEditorId] = useState<number | null>(null);
   const [quickText, setQuickText] = useState('');
   const [notice, setNotice] = useState('');
   const [noticeIsError, setNoticeIsError] = useState(false);
@@ -241,7 +229,7 @@ export default function DishesPage({ dishes, dailyEntries, onDishesChange }: Dis
       showNotice('Блюдо добавлено в справочник.');
     } else {
       onDishesChange(dishes.map((dish) => dish.id === id ? { ...nextDish, id, isActive: dish.isActive !== false } : dish));
-      setEditor(null);
+      setEditorId(null);
       showNotice('Изменения сохранены.');
     }
     return null;
@@ -317,17 +305,17 @@ export default function DishesPage({ dishes, dailyEntries, onDishesChange }: Dis
   }
 
   return (
-    <main className="section-main catalog-page">
-      <h1 className="catalog-page-title">Мои блюда</h1>
+    <main className="section-main dishes-page">
+      <h1>Мои блюда</h1>
 
       {notice && (
-        <div className={`catalog-notice${noticeIsError ? ' is-error' : ''}`} role="status">
+        <div className={`notice${noticeIsError ? ' is-error' : ''}`} role="status">
           <span>{notice}</span>
           <button type="button" aria-label="Закрыть уведомление" onClick={() => setNotice('')}>×</button>
         </div>
       )}
 
-      <section className="catalog-section">
+      <section className="panel-card">
         <h2>Добавить блюдо</h2>
         <DishEditor
           key="new-dish-form"
@@ -337,10 +325,11 @@ export default function DishesPage({ dishes, dailyEntries, onDishesChange }: Dis
         />
       </section>
 
-      <section className="catalog-section">
+      <section className="panel-card">
         <h2>Быстрое добавление списком</h2>
-        <form className="catalog-quick-form" onSubmit={addQuickList}>
+        <form className="quick-form" onSubmit={addQuickList}>
           <textarea
+            className="textarea"
             value={quickText}
             onChange={(event) => setQuickText(event.target.value)}
             rows={5}
@@ -348,28 +337,28 @@ export default function DishesPage({ dishes, dailyEntries, onDishesChange }: Dis
             placeholder={'Гречка отварная; 12,6; 3,3; 62,1; 200\nКефир; 3; 2,5; 4\nЯблоко; 0,4; 0,4; 9,8; 150'}
             aria-label="Список блюд для быстрого добавления"
           />
-          <button type="submit" className="catalog-primary-button">Добавить список</button>
-          <p className="catalog-quick-hint">
+          <button type="submit" className="btn btn-primary">Добавить список</button>
+          <p className="quick-hint">
             Формат: название; белки; жиры; углеводы; вес. Вес можно не указывать — будет 100 г. Если вместо веса написать «шт», блюдо считается целиком без учёта веса, БЖУ указываются за штуку. Одно блюдо на строку.
           </p>
         </form>
       </section>
 
-      <section className="catalog-section catalog-list-section">
-        <h2>Список блюд</h2>
-        <div className="catalog-list-actions">
-          <button type="button" className="catalog-secondary-button" onClick={exportDishes}>Скопировать список блюд</button>
+      <section className="panel-card">
+        <div className="dishes-list-heading">
+          <h2>Список блюд</h2>
+          <button type="button" className="btn btn-secondary" onClick={exportDishes}>Скопировать список</button>
         </div>
         {sortedDishes.length ? (
-          <div className="catalog-table-wrap">
-            <table className="catalog-table">
+          <div className="dishes-table-wrap">
+            <table className="dishes-table">
               <thead>
                 <tr>
                   <th>Название</th>
-                  <th>Белки (г / 100 г или 1 шт)</th>
-                  <th>Жиры (г / 100 г или 1 шт)</th>
-                  <th>Углеводы (г / 100 г или 1 шт)</th>
-                  <th>Порция (г) / (шт)</th>
+                  <th>Белки</th>
+                  <th>Жиры</th>
+                  <th>Углеводы</th>
+                  <th>Порция</th>
                   <th>Действия</th>
                 </tr>
               </thead>
@@ -378,18 +367,19 @@ export default function DishesPage({ dishes, dailyEntries, onDishesChange }: Dis
                   const values = valuesFromDish(dish);
                   return (
                     <tr className={dish.isActive === false ? 'is-hidden' : ''} key={dish.id}>
-                      <td className="catalog-table-name">
-                        {dish.name}{dish.isActive === false && <span className="catalog-hidden-label">(скрыто)</span>}
+                      <td className="dishes-table-name">
+                        {dish.name}
+                        {dish.isActive === false && <span className="dishes-hidden-label">(скрыто)</span>}
                       </td>
                       <td>{formatNumber(Number(values.protein))}</td>
                       <td>{formatNumber(Number(values.fat))}</td>
                       <td>{formatNumber(Number(values.carbs))}</td>
                       <td>{values.isWhole ? '1 шт' : `${values.portion} г`}</td>
                       <td>
-                        <div className="catalog-row-actions">
-                          <button type="button" onClick={() => setEditor(dish.id)}>Изменить</button>
-                          <button type="button" onClick={() => toggleDish(dish)}>{dish.isActive === false ? 'Показать' : 'Скрыть'}</button>
-                          <button type="button" className="is-delete" onClick={() => deleteDish(dish)} aria-label={`Удалить ${dish.name}`}>
+                        <div className="dishes-row-actions">
+                          <button type="button" className="btn btn-ghost" onClick={() => setEditorId(dish.id)}>Изменить</button>
+                          <button type="button" className="btn btn-ghost" onClick={() => toggleDish(dish)}>{dish.isActive === false ? 'Показать' : 'Скрыть'}</button>
+                          <button type="button" className="icon-button dishes-delete-button" onClick={() => deleteDish(dish)} aria-label={`Удалить ${dish.name}`}>
                             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
                           </button>
                         </div>
@@ -401,20 +391,23 @@ export default function DishesPage({ dishes, dailyEntries, onDishesChange }: Dis
             </table>
           </div>
         ) : (
-          <p className="catalog-empty">Нет добавленных блюд</p>
+          <div className="empty-state">
+            <strong>Нет добавленных блюд</strong>
+            <span>Добавь первое блюдо через форму или быстрый список выше.</span>
+          </div>
         )}
       </section>
 
-      {editor !== null && (
-        <div className="catalog-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditor(null); }}>
-          <section className="catalog-modal" role="dialog" aria-modal="true" aria-label="Редактирование блюда">
+      {editorId !== null && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditorId(null); }}>
+          <section className="modal" role="dialog" aria-modal="true" aria-label="Редактирование блюда">
             <DishEditor
-              key={editor}
-              initialValues={valuesFromDish(dishes.find((dish) => dish.id === editor) ?? EMPTY_DISH)}
+              key={editorId}
+              initialValues={valuesFromDish(dishes.find((dish) => dish.id === editorId) ?? EMPTY_DISH)}
               submitLabel="Сохранить"
               isModal
-              onSubmit={(values) => saveDish(values, editor)}
-              onCancel={() => setEditor(null)}
+              onSubmit={(values) => saveDish(values, editorId)}
+              onCancel={() => setEditorId(null)}
             />
           </section>
         </div>

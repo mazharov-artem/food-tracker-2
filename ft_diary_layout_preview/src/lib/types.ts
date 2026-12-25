@@ -20,6 +20,8 @@ export type EatenDish = Dish & {
 
 export type DailyEntries = Record<string, EatenDish[]>;
 
+export type NavTarget = 'diary' | 'dishes' | 'stats';
+
 export type InteractionPoint = {
   x: number;
   y: number;

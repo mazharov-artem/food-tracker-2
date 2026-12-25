@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { NavTarget } from '../lib/types';
+import type { NavTarget } from '../../../lib/types';
 
 type AppHeaderProps = {
   activeNav: NavTarget;

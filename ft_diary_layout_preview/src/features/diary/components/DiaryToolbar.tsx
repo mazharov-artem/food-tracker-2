@@ -1,6 +1,6 @@
 import DatePicker from '../../../components/DatePicker';
 import { ChevronIcon } from '../../../components/Icons';
-import { formatDateLong, todayKey } from '../../../lib/format';
+import { todayKey } from '../../../lib/format';
 
 type DiaryToolbarProps = {
   selectedDate: string;
@@ -21,7 +21,7 @@ export default function DiaryToolbar({ selectedDate, onDateChange, onDateStep }:
         </button>
 
         <div className="date-controls-picker">
-          <DatePicker value={selectedDate} onChange={onDateChange} />
+          <DatePicker value={selectedDate} format="long" onChange={onDateChange} />
         </div>
 
         <button type="button" className="icon-button" aria-label="Следующий день" onClick={() => onDateStep(1)}>
@@ -36,8 +36,6 @@ export default function DiaryToolbar({ selectedDate, onDateChange, onDateStep }:
           Сегодня
         </button>
       </div>
-
-      <span className="visually-hidden">{formatDateLong(selectedDate)}</span>
     </div>
   );
 }
